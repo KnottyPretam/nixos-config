@@ -15,9 +15,9 @@ vim.keymap.set('n', '<c-h>', ':wincmd h<CR>')
 vim.keymap.set('n', '<c-l>', ':wincmd l<CR>')
 
 --vim.keymap.set('n', '<leader>vc', '<cmd>cclose<CR>')
-vim.keymap.set('n', '<leader>vc', '<cmd>clo<CR>')
-vim.keymap.set('n', '<leader>vh', '<cmd>nohlsearch<CR>')
-vim.keymap.set('i', '<C-g>', '<C-x><C-o>', { noremap = true, silent = true })
+vim.keymap.set('n', '<leader>vc', '<cmd>clo<CR>', { desc = 'Close window' })
+vim.keymap.set('n', '<leader>vh', '<cmd>nohlsearch<CR>', { desc = 'Clear search highlight' })
+vim.keymap.set('i', '<C-g>', '<C-x><C-o>', { noremap = true, silent = true, desc = 'Omni completion' })
 vim.wo.number = true
 
 -- <leader>0 : back to the ORIGINAL buffer - the first real file of this
