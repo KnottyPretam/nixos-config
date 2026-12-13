@@ -715,6 +715,13 @@ in
     initExtra = ''
       # Use vi-style editing in Bash.
       set -o vi
+
+      # Each command is stamped with the time it ran. histappend (set by
+      # home-manager) with `history -a` each prompt writes every pane's commands
+      # to the shared history as they run, so concurrent panes do not clobber
+      # one another. Starship keeps an existing PROMPT_COMMAND, so this survives.
+      HISTTIMEFORMAT='%F %T '
+      PROMPT_COMMAND="history -a''${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
     '';
   };
 
