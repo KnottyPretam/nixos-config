@@ -1036,6 +1036,11 @@ in
       # conflicts with Hyprland's own blur and the window renders solid.
       "background-opacity" = 0.7;
 
+      # Never draw text in (nearly) its own background colour - pages and apps
+      # that set both. Ghostty's suggested floor for that; it leaves images,
+      # emoji and ordinary text alone.
+      "minimum-contrast" = 1.1;
+
       # SSH compatibility, both off by default. Without them TERM stays
       # `xterm-ghostty` over ssh, which almost no remote host knows, so tmux
       # there refuses to start ("missing or unsuitable terminal") or misdraws.
