@@ -14,8 +14,8 @@
   # Default vault for obsidian.nvim and the <leader>ov / <leader>oh panel.
   HOME_VAULT = "${home}/vaults/root-engine";
 
-  # Vault holding for Tiberius
-  TIBERIUS_VAULT = "${home}/vaults/tiberius";
+  # A second vault for work notes. Placeholder path: set your own.
+  TIBERIUS_VAULT = "${home}/vaults/dummy";
 
   FORGEJO_URL = "https://code.grail.tiberius.com";
 }
