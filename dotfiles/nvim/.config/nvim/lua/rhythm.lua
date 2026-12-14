@@ -12,8 +12,52 @@
 -- reimplemented here -- a second parser that drifts from sync is a silent bug.
 local M = {}
 
-local VAULT = vim.env.RHYTHM_VAULT or vim.env.HOME_VAULT or ""
-local KDIR, KFILE = VAULT .. "/kanban", "tiberius_kanban.md"
+-- Where rhythm keeps its vault and its board on this machine. rhythm's own answer
+-- comes first: `rhythm config` prints them as JSON, the same values the Python
+-- uses (paths.py: the vault from RHYTHM_VAULT or HOME_VAULT, else the config
+-- file; the board is the vault plus the config's "board", default
+-- kanban/board.md). Without it (rhythm not on PATH, or its config file not
+-- usable) the same keys are read from the config file here, and the vault comes
+-- from the environment. Resolved when the note app opens, and by M.board_path().
+local VAULT, BOARD = "", nil
+
+local function expand_home(p)
+  if type(p) ~= "string" then return nil end
+  if p == "~" or p:sub(1, 2) == "~/" then return (vim.env.HOME or "") .. p:sub(2) end
+  return p
+end
+
+local function rhythm_settings()
+  local ok, out = pcall(vim.fn.system, { "rhythm", "config" })
+  if ok and vim.v.shell_error == 0 then
+    local dec, got = pcall(vim.json.decode, out)
+    if dec and type(got) == "table" then return got end
+  end
+  local path = vim.env.RHYTHM_CONFIG
+    or ((vim.env.XDG_CONFIG_HOME or ((vim.env.HOME or "") .. "/.config")) .. "/rhythm/config.json")
+  local f = io.open(path, "r")
+  if not f then return {} end
+  local text = f:read("*a")
+  f:close()
+  local dec, got = pcall(vim.json.decode, text)
+  return (dec and type(got) == "table") and got or {}
+end
+
+local function resolve_settings()
+  local s = rhythm_settings()
+  VAULT = vim.env.RHYTHM_VAULT or vim.env.HOME_VAULT or expand_home(s.vault) or ""
+  local board = expand_home(s.board) or "kanban/board.md"
+  if board:sub(1, 1) ~= "/" then
+    board = VAULT ~= "" and (VAULT .. "/" .. board) or nil
+  end
+  BOARD = board
+end
+
+-- The board file the watcher follows, for checks: require("rhythm").board_path().
+function M.board_path()
+  resolve_settings()
+  return BOARD
+end
 local ORDER = { "notepad", "activity", "project", "radar" }
 
 -- The Alt-Tab rotation. It matches ORDER now that the radar has real data;
@@ -653,6 +697,7 @@ function M.hide()
 end
 
 function M.open()
+  resolve_settings()
   if VAULT == "" then
     vim.notify("rhythm: RHYTHM_VAULT is not set", vim.log.levels.ERROR)
     return
@@ -693,12 +738,16 @@ function M.open()
   -- M.watch holds the reference -- an unreferenced uv handle is GC'd.
   local pending = false
   M.watch = vim.uv.new_fs_event()
-  M.watch:start(KDIR, {}, function(err, fname)
-    if err or fname ~= KFILE or pending then return end
-    pending = true
-    -- Both boards: one file backs them both.
-    vim.defer_fn(function() pending = false; M.refresh() end, 50)
-  end)
+  local board_dir, board_file = nil, nil
+  if BOARD then board_dir, board_file = BOARD:match("^(.*)/([^/]+)$") end
+  if board_dir then
+    M.watch:start(board_dir, {}, function(err, fname)
+      if err or fname ~= board_file or pending then return end
+      pending = true
+      -- Every board: one file backs them all.
+      vim.defer_fn(function() pending = false; M.refresh() end, 50)
+    end)
+  end
 
   -- The board file has a watcher; the radar has no file to watch. This keeps
   -- both honest even if nothing touches them.
