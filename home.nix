@@ -169,7 +169,7 @@ let
   # SUPER+1..0. Switch workspace AND dismiss whatever overlay is up - the
   # rhythm note app, or an AI agent.
   #
-  # binds:hide_special_on_workspace_change (set in hyprland.conf) already does
+  # binds:hide_special_on_workspace_change (set in hyprland.lua) already does
   # this for a workspace that actually CHANGES, which covers the swipe gesture.
   # It cannot cover the case this script exists for: `dispatch workspace N`
   # while already on N returns early, so nothing changes and the overlay stays
@@ -665,7 +665,7 @@ in
     # visible per monitor, so they are mutually exclusive by construction and a
     # single `togglespecialworkspace` swaps straight between them.
     #
-    # This lives in a script rather than inline in hyprland.conf because
+    # This lives in a script rather than inline in hyprland.lua because
     # hyprlang mangles inline shell: it pre-seeds every environment variable as
     # a `$NAME` substring substitution (colliding with $PATH, $HOME and the
     # config's own $menu/$mainMod), a bare `#` truncates the line anywhere, and
@@ -1503,7 +1503,7 @@ in
   };
 
   # Sets the cursor for Wayland, XWayland and GTK in one place. Size 24 matches
-  # the XCURSOR_SIZE / HYPRCURSOR_SIZE already exported in hyprland.conf.
+  # the XCURSOR_SIZE / HYPRCURSOR_SIZE already exported in hyprland.lua.
   # Do NOT also set gtk.cursorTheme - this owns that.
   home.pointerCursor = {
     enable = true;
