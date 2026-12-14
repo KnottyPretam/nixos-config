@@ -81,7 +81,7 @@ sudo nixos-rebuild switch --flake ~/nixos-config        # uses this host's name
 |---|---|
 | `sudo tailscale up` | node identity lives in `/var/lib/tailscale`, not in git. An auth key in this repo would be a committed secret. |
 | `git clone <vault> ~/vaults/root-engine` | **Clone before first use.** The note app and the session-notes skill `mkdir -p` their directories, and a non-empty directory makes `git clone` refuse. |
-| `git clone git@github.com:KnottyPretam/rhythm-note-taker.git ~/dev/rhythm-note-taker` | the note app's Python is deliberately NOT vendored here — see "rhythm" below. |
+| `git clone git@github.com:KnottyPretam/rhythm-note-taker.git ~/tools/rhythm-note-taker` | the note app's Python is deliberately NOT vendored here — see "rhythm" below. |
 | `~/.claude/forgejo-get.sh` | the session-notes skill calls it; it holds a token, so it is not in this repo. Copy it from the old machine. |
 | sign in to the web-apps | ChatGPT / Claude / Grok, once each, on first launch. |
 
@@ -183,7 +183,7 @@ read-only Nix symlink. Restart Claude sessions after a switch.
 
 ## rhythm (the note app)
 
-Lives in **`~/dev/rhythm-note-taker`**, its own repo, deliberately not vendored
+Lives in **`~/tools/rhythm-note-taker`**, its own repo, deliberately not vendored
 into this flake: an edit then takes effect on the next invocation with no
 rebuild. Nix owns only the interface — the binary name, the PATH closure, the
 vault path.
@@ -191,7 +191,7 @@ vault path.
 To promote it into the flake later:
 
 ```sh
-cp -r ~/dev/rhythm-note-taker/src/rhythm ~/nixos-config/scripts/rhythm
+cp -r ~/tools/rhythm-note-taker/src/rhythm ~/nixos-config/scripts/rhythm
 git add -A
 # then swap SRC for ${./scripts/rhythm} in home.nix
 ```

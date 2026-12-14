@@ -100,12 +100,12 @@ let
   # ---------------------------------------------------------------------------
   # rhythm - note taker (SUPER+N) and kanban sync
   #
-  # DEV LAYOUT: the Python lives in ~/dev/rhythm-note-taker and is deliberately
+  # DEV LAYOUT: the Python lives in ~/tools/rhythm-note-taker and is deliberately
   # NOT vendored into this flake yet, so an edit takes effect on the next
   # invocation with no rebuild. Nix owns only the interface - the binary name,
   # the PATH closure, the vault path - none of which change when the Python
   # does. To promote it later:
-  #     cp -r ~/dev/rhythm-note-taker/src/rhythm ~/nixos-config/scripts/rhythm
+  #     cp -r ~/tools/rhythm-note-taker/src/rhythm ~/nixos-config/scripts/rhythm
   #     git add -A        # untracked files are NOT part of a git: flake source
   # then swap SRC for ${./scripts/rhythm}. That is the whole migration.
   #
@@ -121,7 +121,7 @@ let
     # overlay would open a default nvim with none of your config.
     runtimeInputs = with pkgs; [ python3 libnotify ];
     text = ''
-      SRC="$HOME/dev/rhythm-note-taker/src/rhythm"
+      SRC="$HOME/tools/rhythm-note-taker/src/rhythm"
       if [ ! -d "$SRC" ]; then
         # A Hyprland bind that execs a missing file fails invisibly, so say so.
         notify-send --urgency=critical "rhythm" "source tree missing: $SRC" || true

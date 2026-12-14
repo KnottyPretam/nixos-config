@@ -10,7 +10,7 @@ let
     '' + builtins.readFile ./scripts/claude-notify.sh;
   };
 
-  # The rhythm prompt hooks - see ~/dev/rhythm-note-taker/src/rhythm/prompts.py.
+  # The rhythm prompt hooks - see ~/tools/rhythm-note-taker/src/rhythm/prompts.py.
   #
   # A wrapper of its own rather than home.nix's `rhythm`: configuration.nix
   # cannot see that let-block, and a hook needs neither the vault nor
@@ -21,7 +21,7 @@ let
     name = "rhythm-hook";
     runtimeInputs = [ pkgs.python3 ];
     text = ''
-      SRC="$HOME/dev/rhythm-note-taker/src/rhythm"
+      SRC="$HOME/tools/rhythm-note-taker/src/rhythm"
       [ -d "$SRC" ] || exit 0
       # Silence and exit 0 are both load-bearing, so neither is left to the
       # Python alone. A UserPromptSubmit hook's STDOUT IS APPENDED TO THE
