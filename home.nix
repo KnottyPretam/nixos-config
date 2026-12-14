@@ -552,6 +552,34 @@ let
   };
 
   grokBot = pkgs.callPackage ./grok-bot.nix { };
+
+  # The tmux radar (SUPER+R): an Electron window drawing the tmux tree and the
+  # agents in it. A private repo, cloned to ~/tools/tmux-radar and run from
+  # there, like the rhythm note app: not vendored, so an edit is live on the
+  # next start. Its bin/tmux-radar-app starts the window. Electron is what Nix
+  # provides; the app calls tmux, hyprctl, makoctl and python3 from the PATH it
+  # is started with, so those stay the user's own. Its Wayland class is
+  # "tmux-radar" (app/main.js), which the rule in hyprland.lua matches.
+  tmuxRadarApp = pkgs.writeShellApplication {
+    name = "tmux-radar-app";
+    runtimeInputs = with pkgs; [ electron libnotify ];
+    text = ''
+      APP="$HOME/tools/tmux-radar"
+      if [ ! -x "$APP/bin/tmux-radar-app" ]; then
+        # A Hyprland bind that execs a missing file fails invisibly, so say so.
+        notify-send --urgency=critical "tmux-radar" "checkout missing: $APP" || true
+        echo "tmux-radar-app: checkout missing: $APP" >&2
+        exit 1
+      fi
+      exec "$APP/bin/tmux-radar-app" "$@"
+    '';
+  };
+  tmuxRadarToggle = popupToggle {
+    name = "tmux-radar-toggle";
+    workspace = "radar";
+    class = "tmux-radar";
+    launch = "${tmuxRadarApp}/bin/tmux-radar-app";
+  };
 in
 
 let
@@ -654,6 +682,8 @@ in
     aiScratchpadNext
     grokBot # xAI's Grok Bot desktop app - SUPER+B, see grokbotToggle
     grokbotToggle
+    tmuxRadarApp # the tmux radar window (SUPER+R), from ~/tools/tmux-radar - see tmuxRadarToggle
+    tmuxRadarToggle
 
     # Hyprland desktop utilities
     # NOTE: waybar and mako are installed by programs.waybar / services.mako

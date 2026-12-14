@@ -231,7 +231,9 @@ bind("ALT + Tab", "Overlay: its windows and popups then the next overlay",
 bind(sup("N"), "Rhythm notes", exec("rhythm-toggle"))
 -- No-ops unless the rhythm window is focused.
 bind(sup("C"), "Rhythm new note", exec("rhythm-new"))
-bind(sup("R"), "App launcher (fuzzel)", exec("fuzzel"))
+-- The tmux radar: an Electron window drawing the tmux tree and the agents in it
+-- (tmux-radar, its own checkout in ~/tools). Up, away, up again.
+bind(sup("R"), "tmux radar", exec("tmux-radar-toggle"))
 -- One line into the activity radar, without opening anything. The radar's
 -- whole value is that offline work -- a conversation, a trip to the lab -- ends
 -- up in the same history as terminal work.
@@ -341,3 +343,11 @@ hl.window_rule({ match = { workspace = "s[true] w[f1-99]" }, float = true, cente
 -- dialogs keep their own.
 hl.window_rule({ match = { class = "^grok-bot$" }, workspace = "special:grokbot", float = true, center = true })
 hl.window_rule({ match = { class = "^grok-bot$", title = "^Grok Bot$" }, size = "monitor_w*0.6 monitor_h*0.75" })
+
+-- --- tmux radar (SUPER+R, tmux-radar-toggle): the tmux / agent graph ---
+-- Electron, so rules on the class like Grok Bot. Bigger than the other popups:
+-- it draws every tmux session, window and pane, and scrolls past a screenful.
+hl.window_rule({
+    match = { class = "^tmux-radar$" },
+    workspace = "special:radar", float = true, center = true, size = "monitor_w*0.95 monitor_h*0.9",
+})

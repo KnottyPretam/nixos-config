@@ -82,6 +82,7 @@ sudo nixos-rebuild switch --flake ~/nixos-config        # uses this host's name
 | `sudo tailscale up` | node identity lives in `/var/lib/tailscale`, not in git. An auth key in this repo would be a committed secret. |
 | `git clone <vault> ~/vaults/root-engine` | **Clone before first use.** The note app and the session-notes skill `mkdir -p` their directories, and a non-empty directory makes `git clone` refuse. |
 | `git clone git@github.com:KnottyPretam/rhythm-note-taker.git ~/tools/rhythm-note-taker` | the note app's Python is deliberately NOT vendored here — see "rhythm" below. |
+| `git clone git@github.com:KnottyPretam/tmux-radar.git ~/tools/tmux-radar` | the radar window (`SUPER+R`) runs from this checkout, not vendored. A private repo: this machine needs a GitHub key for it. |
 | `~/.claude/forgejo-get.sh` | the session-notes skill calls it; it holds a token, so it is not in this repo. Copy it from the old machine. |
 | sign in to the web-apps | ChatGPT / Claude / Grok, once each, on first launch. |
 
@@ -116,7 +117,8 @@ The non-obvious ones:
 | `SUPER+C` | new note, only when the rhythm notepad is focused |
 | `SUPER+I` | capture an offline activity for the radar |
 | `SUPER+1..0` | switch workspace **and** dismiss any overlay, even the current workspace |
-| `SUPER+R` / `SUPER+F` | launcher: fuzzel / rofi |
+| `SUPER+R` | the tmux radar: the tmux sessions and the agents in them |
+| `SUPER+F` | app launcher (rofi) |
 | `SUPER+SHIFT+H` | this cheatsheet |
 
 In nvim, `<leader>0` returns to the first real file of the session.
