@@ -1,6 +1,9 @@
 { config, pkgs, machine, ... }:
 
 let
+  # The per-machine paths (env.nix); the rhythm hook below reads RHYTHM_SRC.
+  env = import ./env.nix { home = "/home/${machine.username}"; };
+
   # Claude Code Notification hook - see scripts/claude-notify.sh.
   claudeNotify = pkgs.writeShellApplication {
     name = "claude-notify";
@@ -21,7 +24,7 @@ let
     name = "rhythm-hook";
     runtimeInputs = [ pkgs.python3 ];
     text = ''
-      SRC="$HOME/tools/rhythm-note-taker/src/rhythm"
+      SRC="${env.RHYTHM_SRC}"
       [ -d "$SRC" ] || exit 0
       # Silence and exit 0 are both load-bearing, so neither is left to the
       # Python alone. A UserPromptSubmit hook's STDOUT IS APPENDED TO THE

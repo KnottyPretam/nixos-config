@@ -121,7 +121,7 @@ let
     # overlay would open a default nvim with none of your config.
     runtimeInputs = with pkgs; [ python3 libnotify ];
     text = ''
-      SRC="$HOME/tools/rhythm-note-taker/src/rhythm"
+      SRC="${env.RHYTHM_SRC}"
       if [ ! -d "$SRC" ]; then
         # A Hyprland bind that execs a missing file fails invisibly, so say so.
         notify-send --urgency=critical "rhythm" "source tree missing: $SRC" || true
@@ -554,8 +554,8 @@ let
   grokBot = pkgs.callPackage ./grok-bot.nix { };
 
   # The tmux radar (SUPER+R): an Electron window drawing the tmux tree and the
-  # agents in it. A private repo, cloned to ~/tools/tmux-radar and run from
-  # there, like the rhythm note app: not vendored, so an edit is live on the
+  # agents in it. A private repo, checked out at TMUX_RADAR_DIR (env.nix) and
+  # run from there, like the rhythm note app: not vendored, so an edit is live on the
   # next start. Its bin/tmux-radar-app starts the window. Electron is what Nix
   # provides; the app calls tmux, hyprctl, makoctl and python3 from the PATH it
   # is started with, so those stay the user's own. Its Wayland class is
@@ -564,7 +564,7 @@ let
     name = "tmux-radar-app";
     runtimeInputs = with pkgs; [ electron libnotify ];
     text = ''
-      APP="$HOME/tools/tmux-radar"
+      APP="${env.TMUX_RADAR_DIR}"
       if [ ! -x "$APP/bin/tmux-radar-app" ]; then
         # A Hyprland bind that execs a missing file fails invisibly, so say so.
         notify-send --urgency=critical "tmux-radar" "checkout missing: $APP" || true
@@ -682,7 +682,7 @@ in
     aiScratchpadNext
     grokBot # xAI's Grok Bot desktop app - SUPER+B, see grokbotToggle
     grokbotToggle
-    tmuxRadarApp # the tmux radar window (SUPER+R), from ~/tools/tmux-radar - see tmuxRadarToggle
+    tmuxRadarApp # the tmux radar window (SUPER+R), from TMUX_RADAR_DIR - see tmuxRadarToggle
     tmuxRadarToggle
 
     # Hyprland desktop utilities
