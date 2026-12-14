@@ -17,12 +17,10 @@
   # A second vault for work notes. Placeholder path: set your own.
   TIBERIUS_VAULT = "${home}/vaults/dummy";
 
-  # Checkouts of the two tools this machine runs from source: the rhythm note
-  # app's Python package (rhythm, the note app and its prompt hooks) and the
-  # tmux radar window (SUPER+R, bin/tmux-radar-app). Change these on a machine
-  # that clones them elsewhere; both are read at build time.
-  RHYTHM_SRC = "${home}/tools/rhythm-note-taker/src/rhythm";
-  TMUX_RADAR_DIR = "${home}/tools/tmux-radar";
+  # The rhythm note app and the tmux radar are checked out wherever this machine
+  # keeps them: the "checkout" key of ~/.config/rhythm/config.json and
+  # ~/.config/tmux-radar/config.json says where (default ~/tools/<repo>). The
+  # launchers read it at run time, so moving a checkout needs no rebuild.
 
   FORGEJO_URL = "https://code.grail.tiberius.com";
 }

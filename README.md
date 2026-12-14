@@ -81,8 +81,8 @@ sudo nixos-rebuild switch --flake ~/nixos-config        # uses this host's name
 |---|---|
 | `sudo tailscale up` | node identity lives in `/var/lib/tailscale`, not in git. An auth key in this repo would be a committed secret. |
 | `git clone <vault> ~/vaults/root-engine` | **Clone before first use.** The note app and the session-notes skill `mkdir -p` their directories, and a non-empty directory makes `git clone` refuse. |
-| `git clone git@github.com:KnottyPretam/rhythm-note-taker.git ~/tools/rhythm-note-taker` | the note app's Python is deliberately NOT vendored here; if the clone is elsewhere, set `RHYTHM_SRC` in env.nix — see "rhythm" below. |
-| `git clone git@github.com:KnottyPretam/tmux-radar.git ~/tools/tmux-radar` | the radar window (`SUPER+R`) runs from this checkout, not vendored; if it is elsewhere, set `TMUX_RADAR_DIR` in env.nix. A private repo: this machine needs a GitHub key for it. |
+| `git clone git@github.com:KnottyPretam/rhythm-note-taker.git ~/tools/rhythm-note-taker` | the note app's Python is deliberately NOT vendored here; if the clone is elsewhere, set its `checkout` in `~/.config/rhythm/config.json` — see "rhythm" below. |
+| `git clone git@github.com:KnottyPretam/tmux-radar.git ~/tools/tmux-radar` | the radar window (`SUPER+R`) runs from this checkout, not vendored; if it is elsewhere, set its `checkout` in `~/.config/tmux-radar/config.json`. A private repo: this machine needs a GitHub key for it. |
 | `~/.claude/forgejo-get.sh` | the session-notes skill calls it; it holds a token, so it is not in this repo. Copy it from the old machine. |
 | sign in to the web-apps | ChatGPT / Claude / Grok, once each, on first launch. |
 

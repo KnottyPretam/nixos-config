@@ -119,9 +119,11 @@ let
     # ghostty, neovim and tmux are deliberately ABSENT: adding them would put
     # UNCONFIGURED copies ahead of the home-manager wrappers on PATH, and the
     # overlay would open a default nvim with none of your config.
-    runtimeInputs = with pkgs; [ python3 libnotify ];
-    text = ''
-      SRC="${env.RHYTHM_SRC}"
+    runtimeInputs = with pkgs; [ python3 libnotify jq ];
+    text = builtins.readFile ./scripts/checkout-dir.sh + ''
+      # The checkout: the "checkout" key of ~/.config/rhythm/config.json (or
+      # RHYTHM_CONFIG for one run), else ~/tools/rhythm-note-taker.
+      SRC="$(checkout_dir RHYTHM_CONFIG rhythm/config.json "$HOME/tools/rhythm-note-taker")/src/rhythm"
       if [ ! -d "$SRC" ]; then
         # A Hyprland bind that execs a missing file fails invisibly, so say so.
         notify-send --urgency=critical "rhythm" "source tree missing: $SRC" || true
@@ -554,17 +556,19 @@ let
   grokBot = pkgs.callPackage ./grok-bot.nix { };
 
   # The tmux radar (SUPER+R): an Electron window drawing the tmux tree and the
-  # agents in it. A private repo, checked out at TMUX_RADAR_DIR (env.nix) and
-  # run from there, like the rhythm note app: not vendored, so an edit is live on the
-  # next start. Its bin/tmux-radar-app starts the window. Electron is what Nix
+  # agents in it. A private repo, checked out where the "checkout" key of
+  # ~/.config/tmux-radar/config.json says, and run from there, like the rhythm
+  # note app: not vendored, so an edit is live on the next start. Its bin/tmux-radar-app starts the window. Electron is what Nix
   # provides; the app calls tmux, hyprctl, makoctl and python3 from the PATH it
   # is started with, so those stay the user's own. Its Wayland class is
   # "tmux-radar" (app/main.js), which the rule in hyprland.lua matches.
   tmuxRadarApp = pkgs.writeShellApplication {
     name = "tmux-radar-app";
-    runtimeInputs = with pkgs; [ electron libnotify ];
-    text = ''
-      APP="${env.TMUX_RADAR_DIR}"
+    runtimeInputs = with pkgs; [ electron libnotify jq ];
+    text = builtins.readFile ./scripts/checkout-dir.sh + ''
+      # The checkout: the "checkout" key of ~/.config/tmux-radar/config.json (or
+      # TMUX_RADAR_CONFIG for one run), else ~/tools/tmux-radar.
+      APP="$(checkout_dir TMUX_RADAR_CONFIG tmux-radar/config.json "$HOME/tools/tmux-radar")"
       if [ ! -x "$APP/bin/tmux-radar-app" ]; then
         # A Hyprland bind that execs a missing file fails invisibly, so say so.
         notify-send --urgency=critical "tmux-radar" "checkout missing: $APP" || true
@@ -682,7 +686,7 @@ in
     aiScratchpadNext
     grokBot # xAI's Grok Bot desktop app - SUPER+B, see grokbotToggle
     grokbotToggle
-    tmuxRadarApp # the tmux radar window (SUPER+R), from TMUX_RADAR_DIR - see tmuxRadarToggle
+    tmuxRadarApp # the tmux radar window (SUPER+R), from its config file - see tmuxRadarToggle
     tmuxRadarToggle
 
     # Hyprland desktop utilities

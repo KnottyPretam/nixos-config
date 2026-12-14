@@ -1,9 +1,6 @@
 { config, pkgs, machine, ... }:
 
 let
-  # The per-machine paths (env.nix); the rhythm hook below reads RHYTHM_SRC.
-  env = import ./env.nix { home = "/home/${machine.username}"; };
-
   # Claude Code Notification hook - see scripts/claude-notify.sh.
   claudeNotify = pkgs.writeShellApplication {
     name = "claude-notify";
@@ -22,9 +19,10 @@ let
   # Python stays editable without a rebuild.
   rhythmHook = pkgs.writeShellApplication {
     name = "rhythm-hook";
-    runtimeInputs = [ pkgs.python3 ];
-    text = ''
-      SRC="${env.RHYTHM_SRC}"
+    runtimeInputs = [ pkgs.python3 pkgs.jq ];
+    text = builtins.readFile ./scripts/checkout-dir.sh + ''
+      # The checkout, found the way the rhythm wrapper in home.nix finds it.
+      SRC="$(checkout_dir RHYTHM_CONFIG rhythm/config.json "$HOME/tools/rhythm-note-taker")/src/rhythm"
       [ -d "$SRC" ] || exit 0
       # Silence and exit 0 are both load-bearing, so neither is left to the
       # Python alone. A UserPromptSubmit hook's STDOUT IS APPENDED TO THE
