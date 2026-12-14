@@ -102,15 +102,16 @@ help-sheet --print ghostty | head -3
 
 **SUPER+SHIFT+H** is the cheatsheet — four searchable pages (Hyprland, Neovim,
 tmux, Ghostty), Tab to cycle. Every page is generated from the live config, so
-it cannot go stale. The Hyprland page works because *every* bind is written as
-`bindd` with a description.
+it cannot go stale. The Hyprland page works because *every* bind has a description.
 
 The non-obvious ones:
 
 | | |
 |---|---|
 | `SUPER+G` | AI overlay — toggles the last app you used (ChatGPT / Claude / Grok) |
-| `SUPER+Tab` | cycles the three, but ONLY while an overlay is focused |
+| `ALT+Tab` | cycles the AI overlays, ONLY while one is up. The focused app still gets the chord (rhythm uses it for its views) |
+| `SUPER+Tab` / `SUPER+SHIFT+Tab` | next / previous occupied workspace |
+| `SUPER+Q` | quit Hyprland |
 | `SUPER+N` | rhythm note app (notepad / activity board / project board / radar) |
 | `SUPER+C` | new note, only when the rhythm notepad is focused |
 | `SUPER+I` | capture an offline activity for the radar |

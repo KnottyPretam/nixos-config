@@ -11,8 +11,8 @@ set -euo pipefail
 
 COLUMN=35
 RUNDIR="${XDG_RUNTIME_DIR:-/tmp}"
-STATE="$RUNDIR/help-sheet.current"   # which sheet is showing (read by SUPER+Tab)
-NEXT="$RUNDIR/help-sheet.next"       # SUPER+Tab writes the sheet to switch to
+STATE="$RUNDIR/help-sheet.current"   # which sheet is showing (read by ALT+Tab)
+NEXT="$RUNDIR/help-sheet.next"       # ALT+Tab writes the sheet to switch to
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/help-sheet"
 
 # ---------------------------------------------------------------------------
@@ -88,44 +88,111 @@ render_tmux() {
 }
 
 # ---------------------------------------------------------------------------
-# Neovim - 208 keymaps already carry a `desc`, so the leader maps are a
-# finished cheatsheet with no curation needed.
+# Neovim - read from the config itself, headless, so the sheet cannot drift:
+# a keymap is on the sheet when it has a `desc`. Give a new one a desc and it
+# shows up; the config's own maps all have one.
 #
-# Two caveats handled here:
-#   - nvim_get_keymap returns GLOBAL maps only. The LSP on_attach maps are
-#     buffer-local and would silently vanish, so they are merged in statically.
-#   - lhs renders <leader> as a literal space; rewrite it for display.
-# Cached because loading 37 lazy plugins headless costs a couple of seconds.
+#   - Every mode: a row says which modes when it is not plain normal mode.
+#   - Buffer-local maps are absent from nvim_get_keymap. The LSP ones come
+#     from running the LspAttach handlers on a scratch buffer, and diffview's
+#     in-view keys from its lazy spec (diff-vim.lua) - both the real config.
+#   - Keys that exist only inside a special buffer, set by code the dump cannot
+#     run headless, are listed by hand below: completion, the vault panel and
+#     the rhythm note app (rhythm.lua). Keep those in step with their source.
+#   - <leader> is space, which nvim reports as a literal space.
+# Cached because loading the lazy plugins headless costs a couple of seconds.
 # ---------------------------------------------------------------------------
 
 nvim_dump() {
-  # Project to plain fields FIRST. A raw nvim_get_keymap entry carries a
-  # `callback` holding a Lua function, and vim.json.encode dies on it with
-  # "E5108: Cannot serialise function: type not supported".
+  # TSV on stderr: nvim's stdout is the (headless) screen.
   nvim --headless -c 'lua
-      local out = {}
-      for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
-        if m.desc and m.desc ~= "" then
-          out[#out+1] = { lhs = m.lhs, desc = m.desc }
+      local modes = { "n", "x", "o", "i", "c", "t" }
+      local label = { x = "visual", o = "operator", i = "insert", c = "command", t = "terminal" }
+      local rows, seen = {}, {}
+      local function add(lhs, desc, mode, ctx)
+        if not desc or desc == "" or lhs:find("<Plug>", 1, true) or lhs:find("<SNR>", 1, true) then return end
+        -- nvim defaults that only restate stock Vim say ":help ..."; not shortcuts of this config.
+        if desc:find("^:help ") then return end
+        if vim.g.mapleader == " " then lhs = lhs:gsub("<[Ss]pace>", " "):gsub(" ", "<leader>") end
+        lhs = lhs:gsub("Bslash", "\\")
+        desc = desc:gsub("%s+", " ")
+        if ctx and desc:sub(1, #ctx):lower() ~= ctx:lower() then desc = ctx .. ": " .. desc end
+        local k = lhs .. "\t" .. desc
+        if not seen[k] then seen[k] = {}; rows[#rows + 1] = k end
+        seen[k][mode] = true
+      end
+      local function add_maps(list, mode, ctx)
+        for _, m in ipairs(list) do add(m.lhs, m.desc, mode, ctx) end
+      end
+
+      for _, mode in ipairs(modes) do add_maps(vim.api.nvim_get_keymap(mode), mode) end
+
+      -- LSP: the handlers only need a buffer; any that want a live client fail
+      -- harmlessly under pcall.
+      local buf = vim.api.nvim_create_buf(false, true)
+      for _, au in ipairs(vim.api.nvim_get_autocmds({ event = "LspAttach" })) do
+        if type(au.callback) == "function" then
+          pcall(au.callback, { buf = buf, event = "LspAttach", data = { client_id = -1 } })
         end
       end
-      io.stderr:write(vim.json.encode(out))' \
-    -c 'qa' 2>&1 >/dev/null \
-    | jq -r '.[] | [.lhs, .desc] | @tsv' 2>/dev/null || true
+      for _, mode in ipairs(modes) do add_maps(vim.api.nvim_buf_get_keymap(buf, mode), mode, "LSP") end
 
-  # Buffer-local, set on LspAttach - absent from nvim_get_keymap by design.
-  printf 'K\tLSP hover\n'
-  printf '<leader>gd\tLSP definition\n'
-  printf '<leader>gr\tLSP references\n'
-  printf '<leader>ga\tLSP code action\n'
-  printf '<leader>gs\tLSP document symbol\n'
-  printf '<leader>gk\tLSP signature help\n'
-  printf '<leader>gf\tFormat buffer\n'
-  printf '<space>rn\tLSP rename\n'
+      -- diffview: entries are { mode, lhs, rhs, { desc = ... } }.
+      local ok, lazy = pcall(require, "lazy.core.config")
+      local dv = ok and lazy.plugins["diffview.nvim"]
+      local km = dv and type(dv.opts) == "table" and dv.opts.keymaps or {}
+      for panel, maps in pairs(km) do
+        for _, e in ipairs(maps) do
+          for _, mode in ipairs(type(e[1]) == "table" and e[1] or { e[1] }) do
+            add(e[2], e[4] and e[4].desc, mode, "diffview " .. panel:gsub("_", " "))
+          end
+        end
+      end
+
+      for _, k in ipairs(rows) do
+        local ms = {}
+        for _, mode in ipairs(modes) do
+          if seen[k][mode] and mode ~= "n" then ms[#ms + 1] = label[mode] end
+        end
+        if #ms > 0 then
+          k = k .. " (" .. (seen[k].n and "normal, " or "") .. table.concat(ms, ", ") .. ")"
+        end
+        io.stderr:write(k, "\n")
+      end' \
+    -c 'qa' 2>&1 >/dev/null | awk -F'\t' 'NF >= 2 && $1 != ""' || true
+
+  # Completion menu (nvim-cmp, completions.lua): insert mode, while it is open.
+  printf '<C-Space>\tCompletion: open the menu (insert)\n'
+  printf '<C-n> / <C-p>\tCompletion: next / previous item (insert)\n'
+  printf '<CR>\tCompletion: accept the item (insert)\n'
+  printf '<C-e>\tCompletion: close the menu (insert)\n'
+  printf '<C-b> / <C-f>\tCompletion: scroll the docs (insert)\n'
+
+  # Vault panel (vault_panel.lua, <leader>ov): inside the panel.
+  printf 'q\tVault panel: close it\n'
+
+  # rhythm note app (SUPER+N, rhythm.lua) - its own nvim. App-wide:
+  printf 'ALT + Tab\trhythm: next view (any mode)\n'
+  printf 'ALT + SHIFT + Tab\trhythm: previous view (any mode)\n'
+  printf 'ALT + C\trhythm: new note for today (any mode)\n'
+  printf '<leader>tt\trhythm: vault tree (in the note app)\n'
+  # ...and on its board and radar views:
+  printf 'j / k  (or Down / Up)\trhythm board: move between rows\n'
+  printf 'h / l  (or Left / Right)\trhythm board: move between columns\n'
+  printf 'gg / G\trhythm board: first / last row\n'
+  printf '<CR>\trhythm board: jump to the selected item\n'
+  printf 'x\trhythm board: drop the selected item\n'
+  printf 'd\trhythm board: cut the selected card (d again puts it back)\n'
+  printf 'p\trhythm board: paste the cut card into this column\n'
+  printf 'r\trhythm board: refresh\n'
+  printf 'q\trhythm: next view (radar window: hide it)\n'
 }
 
 render_nvim() {
-  key=$(readlink -f "$HOME/.config/nvim/init.lua" 2>/dev/null || echo none)
+  # The init.lua and lua/ store paths, plus this script's own: home-manager
+  # links init.lua and lua/ separately, so an edit to a keymap under lua/
+  # never changes init.lua's path - keyed on that alone, the sheet went stale.
+  key=$(readlink -f "$HOME/.config/nvim/init.lua" "$HOME/.config/nvim/lua" "$0" 2>/dev/null | tr '\n' ' ')
   cache="$CACHE/nvim.txt"
   if [ -f "$cache" ] && [ "$(head -n1 "$cache")" = "# $key" ]; then
     tail -n +2 "$cache"
@@ -133,7 +200,7 @@ render_nvim() {
   fi
   mkdir -p "$CACHE"
   { printf '# %s\n' "$key"
-    nvim_dump | sed 's/^ /<leader>/' | sort -u | fmt
+    nvim_dump | sort -u | fmt
   } > "$cache"
   tail -n +2 "$cache"
 }
@@ -193,8 +260,8 @@ render() {
 }
 
 # Keep this in step with the same rotation in ai-scratchpad-next (home.nix),
-# which is the SUPER+Tab path -- that chord is a compositor grab and never
-# reaches rofi, so it cannot share this function.
+# which is the ALT+Tab path -- a compositor bind that rofi itself ignores,
+# so it cannot share this function.
 next_sheet() {
   case "$1" in
     hypr) echo nvim ;;
@@ -236,7 +303,7 @@ while :; do
     continue
   fi
 
-  # SUPER+Tab is grabbed by the compositor and never reaches rofi, so that path
+  # ALT+Tab is a compositor bind (rofi ignores it), so that path
   # kills rofi and leaves the next sheet here instead.
   if [ -f "$NEXT" ]; then
     sheet=$(cat "$NEXT")

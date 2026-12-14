@@ -191,10 +191,11 @@ let
         | jq -r 'first(.[] | select(.focused)) | .specialWorkspace.name // ""')
 
       if [ -n "$cur" ]; then
-        # togglespecialworkspace takes the BARE name; it prepends "special:".
-        hyprctl --batch "dispatch togglespecialworkspace ''${cur#special:} ; dispatch workspace $n"
+        # toggle_special takes the BARE name; it prepends "special:".
+        bare="''${cur#special:}"
+        hyprctl --batch "dispatch hl.dsp.workspace.toggle_special('$bare') ; dispatch hl.dsp.focus({ workspace = '$n' })"
       else
-        hyprctl dispatch workspace "$n"
+        hyprctl dispatch "hl.dsp.focus({ workspace = '$n' })"
       fi
     '';
   };
@@ -203,7 +204,8 @@ let
   # real toggle, so an already-visible overlay hides rather than no-opping.
   rhythmToggle = pkgs.writeShellScriptBin "rhythm-toggle" ''
     set -eu
-    CLS='com.rhythm.note'
+    # The note app: its class, its special workspace, and a launch lock.
+    CLS='com.rhythm.note'; WS='rhythm'
 
     # Find the window ANYWHERE, not just on its own special workspace -
     # otherwise a drifted window looks like "not running", we relaunch, and a
@@ -214,27 +216,29 @@ let
       | jq -r --arg c "$CLS" 'first(.[] | select(.class == $c)) | .workspace.name // ""')
 
     if [ -n "$addr" ]; then
-      if [ "$at" != "special:rhythm" ]; then
-        # Drifted - pull it home before revealing.
-        hyprctl dispatch movetoworkspacesilent "special:rhythm,address:$addr"
+      if [ "$at" != "special:$WS" ]; then
+        # Drifted - pull it home before revealing. follow = false is the old
+        # movetoworkspacesilent.
+        hyprctl dispatch "hl.dsp.window.move({ workspace = 'special:$WS', follow = false, window = 'address:$addr' })"
       fi
       # Dispatch the BARE name - the dispatcher prepends "special:" itself.
-      hyprctl dispatch togglespecialworkspace rhythm
+      hyprctl dispatch "hl.dsp.workspace.toggle_special('$WS')"
       exit 0
     fi
 
     # Not running. Hold a lock across the launch so a double-tapped SUPER+N
     # cannot start a second nvim that dies on "--listen: address already in
     # use" and flashes a window. A stale socket FILE is fine - nvim replaces it.
-    exec 9>"''${XDG_RUNTIME_DIR:-/tmp}/rhythm.launch.lock"
+    exec 9>"''${XDG_RUNTIME_DIR:-/tmp}/$WS.launch.lock"
     flock -n 9 || exit 0
 
-    # Bracket exec-rules split on ';' (not ','), and attach by PID+token rather
-    # than by window class. `size` is a muParser expression over the LOGICAL
-    # monitor size - percentages silently no-op. No `silent`: mapping the
-    # window opens its special workspace and focuses it, which is what we want.
-    hyprctl dispatch exec \
-      "[workspace special:rhythm; float; maximize] ${rhythmOverlay}/bin/rhythm-overlay"
+    # Exec rules are exec_cmd's second argument, a table keyed by window-rule
+    # effect names, and attach by PID+token rather than by window class. The
+    # command goes in a [==[ ]==] long string so no quoting can break the Lua.
+    # No `silent`: mapping the window opens its special workspace and focuses
+    # it, which is what we want.
+    hyprctl dispatch \
+      "hl.dsp.exec_cmd([==[${rhythmOverlay}/bin/rhythm-overlay ''${1:-}]==], { workspace = 'special:$WS', float = true, maximize = true })"
 
     # Hold the lock until the window actually MAPS, not merely until the
     # dispatch returns. Releasing it at exit leaves a gap in which a second
@@ -311,10 +315,10 @@ let
     set -eu
     ws="''${1:?usage: ai-scratchpad-show <ai-chatgpt|ai-claude|ai-grok>}"
 
-    # `size` takes a muParser expression in Hyprland 0.56 - percentages
-    # silently no-op. monitor_w/monitor_h are the LOGICAL size, so this is
-    # scale-correct.
-    RULES='float; center; size monitor_w*0.6 monitor_h*0.75'
+    # Exec rules, as the fields of exec_cmd's Lua rule table (Hyprland 0.57).
+    # `size` takes a muParser expression - percentages silently no-op.
+    # monitor_w/monitor_h are the LOGICAL size, so this is scale-correct.
+    RULES='float = true, center = true, size = [[monitor_w*0.6 monitor_h*0.75]]'
 
     # All three AIs are now Chromium --app= web-apps. `prof` is the per-app
     # --user-data-dir, which is what keeps the three logins isolated from one
@@ -355,18 +359,18 @@ let
 
     if [ -n "$addr" ] && [ "$at" != "special:$ws" ]; then
       # Drifted - pull it home before revealing.
-      hyprctl dispatch movetoworkspacesilent "special:$ws,address:$addr"
+      hyprctl dispatch "hl.dsp.window.move({ workspace = 'special:$ws', follow = false, window = 'address:$addr' })"
     fi
 
     if [ -z "$addr" ]; then
-      # Bracket exec-rules split on ';' (not ','), and attach by PID+token
-      # rather than window class. No `silent`: mapping the window opens its
-      # special workspace and focuses it, which is what we want here.
+      # Exec rules attach by PID+token rather than window class. No `silent`:
+      # mapping the window opens its special workspace and focuses it, which
+      # is what we want here.
       mkdir -p "$dir"
-      hyprctl dispatch exec "[workspace special:$ws; $RULES] $cmd"
+      hyprctl dispatch "hl.dsp.exec_cmd([==[$cmd]==], { workspace = 'special:$ws', $RULES })"
     elif [ "$cur" != "special:$ws" ]; then
       # Dispatch the BARE name - the dispatcher prepends "special:" itself.
-      hyprctl dispatch togglespecialworkspace "$ws"
+      hyprctl dispatch "hl.dsp.workspace.toggle_special('$ws')"
     fi
     # Already visible: do nothing.
   '';
@@ -383,7 +387,8 @@ let
     # focused on the underlying workspace.
     case "$cur" in
       special:ai-*)
-        hyprctl dispatch togglespecialworkspace "''${cur#special:}"
+        bare="''${cur#special:}"
+        hyprctl dispatch "hl.dsp.workspace.toggle_special('$bare')"
         exit 0
         ;;
     esac
@@ -419,13 +424,14 @@ let
     cur=$(hyprctl monitors -j \
       | jq -r 'first(.[] | select(.focused)) | .specialWorkspace.name // ""')
 
-    # The guard: do nothing at all unless an AI overlay is actually up. This is
-    # what scopes SUPER+Tab to the overlay. A Hyprland submap would scope it
-    # natively, but while a submap is active every bind outside it stops firing
-    # - a stuck submap would cost the lock screen and volume keys too.
-    # A help sheet is up: rofi has focus, but SUPER+Tab is a COMPOSITOR grab and
-    # never reaches it. So hand the next sheet to help-sheet's loop and close
-    # the current popup. Plain Tab is the smoother path - rofi sees that one
+    # The guard: do nothing at all unless an overlay - any special workspace -
+    # is actually up. This is what scopes ALT+Tab to them (the bind passes the
+    # chord on to the focused app too). A Hyprland submap would scope it
+    # natively, but while a submap is active every bind outside it stops
+    # firing - a stuck submap would cost the lock screen and volume keys too.
+    # A help sheet is up: rofi has focus, and ignores ALT+Tab (it binds only
+    # plain Tab). So hand the next sheet to help-sheet's loop and close the
+    # current popup. Plain Tab is the smoother path - rofi sees that one
     # directly and exits with code 10, no kill and no flash.
     state="''${XDG_RUNTIME_DIR:-/tmp}/help-sheet.current"
     if [ -f "$state" ]; then
@@ -440,12 +446,53 @@ let
       exit 0
     fi
 
+    # Where this overlay goes once its windows are done, if anywhere: the
+    # three AIs in turn, and the mail popup (SUPER+M) between Gmail and
+    # Calendar. Every other overlay - master, Grok Bot, rhythm, the viewer and
+    # any added later - has no rotation, and its window cycle wraps instead.
     case "$cur" in
+      "") exit 0 ;; # no overlay up: ALT+Tab belongs to the focused app alone
       special:ai-chatgpt) next=ai-claude ;;
       special:ai-claude)  next=ai-grok ;;
       special:ai-grok)    next=ai-chatgpt ;; # wrap
-      *) exit 0 ;;
+      *)                  next= ;;
     esac
+
+    # First the overlay's own windows - popups and dialogs included, which can
+    # land behind the overlay window. Only when there is more than one (on its
+    # own, rhythm's ALT+Tab stays its in-app view cycling), in Hyprland's
+    # stable window order, skipping tabbed-away group members (SUPER+[ ]
+    # steps through those). Step forward from the focused window; past the
+    # last one, an overlay with a rotation moves on to `next` below, any
+    # other wraps to its first window.
+    focused=$(hyprctl activewindow -j | jq -r '.address // ""')
+    win=$(hyprctl clients -j | jq -r --arg ws "$cur" --arg f "$focused" --arg next "$next" '
+      [ .[] | select(.workspace.name == $ws and .mapped and (.hidden | not)) ] as $w
+      | ($w | map(.address) | index($f)) as $i
+      | (if ($w | length) < 2 then null
+         elif $i == null then $w[0]
+         elif $i + 1 < ($w | length) then $w[$i + 1]
+         elif $next == "" then $w[0]
+         else null end) as $t
+      # Tiled windows always sit below floating ones, so a tiled window under
+      # the floating overlay cannot be raised - it gets floated (and centred).
+      | if $t == null then ""
+        else "\($t.address) \(($t.floating | not) and ($w | any(.floating)))" end')
+    if [ -n "$win" ]; then
+      read -r addr float <<<"$win"
+      if [ "$float" = true ]; then
+        # action = 'on' sets floating; any other word (e.g. 'set') silently
+        # TOGGLES, which would sink an already-floating window.
+        w="window = 'address:$addr'"
+        hyprctl --batch "dispatch hl.dsp.focus({ $w }) ; dispatch hl.dsp.window.float({ action = 'on', $w }) ; dispatch hl.dsp.window.center() ; dispatch hl.dsp.window.alter_zorder({ mode = 'top', $w })"
+      else
+        w="window = 'address:$addr'"
+        hyprctl --batch "dispatch hl.dsp.focus({ $w }) ; dispatch hl.dsp.window.alter_zorder({ mode = 'top', $w })"
+      fi
+      exit 0
+    fi
+
+    [ -n "$next" ] || exit 0
 
     # Delegate to `show`, never dispatch togglespecialworkspace directly:
     # special workspaces are destroyed when they empty, so Tabbing to an app
@@ -1110,12 +1157,11 @@ in
     # competing hyprland-session.target.
     systemd.enable = false;
 
-    # home.stateVersion 26.05 defaults this to "lua", which would write our
-    # hyprlang config verbatim into hyprland.lua and fail to parse. The dotfile
-    # is hyprlang, so write hyprland.conf.
-    configType = "hyprlang";
+    # Hyprland 0.57 reads only ~/.config/hypr/hyprland.lua. "lua" writes the
+    # dotfile there verbatim (extraConfig lands after two comment lines).
+    configType = "lua";
 
-    extraConfig = builtins.readFile ./dotfiles/hypr/.config/hypr/hyprland.conf;
+    extraConfig = builtins.readFile ./dotfiles/hypr/.config/hypr/hyprland.lua;
   };
 
   # `settings` is deliberately left empty: the module only generates
