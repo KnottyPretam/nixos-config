@@ -1,4 +1,4 @@
-{ config, pkgs, machine, ... }:
+{ config, lib, pkgs, machine, ... }:
 
 let
   # The machine-specific variables - see env.nix.
@@ -447,8 +447,7 @@ let
     fi
 
     # Where this overlay goes once its windows are done, if anywhere: the
-    # three AIs in turn, and the mail popup (SUPER+M) between Gmail and
-    # Calendar. Every other overlay - master, Grok Bot, rhythm, the viewer and
+    # three AIs in turn. Every other overlay - Grok Bot, the radar, rhythm and
     # any added later - has no rotation, and its window cycle wraps instead.
     case "$cur" in
       "") exit 0 ;; # no overlay up: ALT+Tab belongs to the focused app alone
@@ -500,6 +499,59 @@ let
     # `show` has the launch-if-absent path.
     exec ${aiScratchpadShow}/bin/ai-scratchpad-show "$next"
   '';
+
+  # Apps that pop up in the middle of the screen like the AI overlays - up,
+  # away, up again - each on its own special workspace: Grok Bot (SUPER+B). Floating, centring, size and that workspace come from
+  # window rules on the app's class in hyprland.lua, not an exec rule:
+  # Electron and Chrome hand a second launch (and a sign-in callback) to the
+  # running instance, whose windows an exec rule never sees.
+  popupToggle = { name, workspace, class, launch }: pkgs.writeShellApplication {
+    inherit name;
+    runtimeInputs = with pkgs; [ hyprland jq ];
+    text = ''
+      # The focused monitor's special workspace, prefixed, or "".
+      cur=$(hyprctl monitors -j \
+        | jq -r 'first(.[] | select(.focused)) | .specialWorkspace.name // ""')
+      if [ "$cur" = "special:${workspace}" ]; then
+        hyprctl dispatch "hl.dsp.workspace.toggle_special('${workspace}')"
+        exit 0
+      fi
+
+      win=$(hyprctl clients -j \
+        | jq -c --arg c ${lib.escapeShellArg class} 'first(.[] | select(.class == $c)) // {}')
+      addr=$(jq -r '.address // ""' <<<"$win")
+      if [ -z "$addr" ]; then
+        # Not running, or running with no window: either way this maps one on
+        # special:${workspace}. A rule placing it there `silent` leaves it hidden, so
+        # show it once it maps - unless the rule already did.
+        hyprctl dispatch ${lib.escapeShellArg "hl.dsp.exec_cmd([==[${launch}]==])"}
+        for _ in $(seq 50); do
+          sleep 0.2
+          hyprctl clients -j \
+            | jq -e --arg c ${lib.escapeShellArg class} 'any(.[]; .class == $c)' >/dev/null || continue
+          cur=$(hyprctl monitors -j \
+            | jq -r 'first(.[] | select(.focused)) | .specialWorkspace.name // ""')
+          [ "$cur" = "special:${workspace}" ] || hyprctl dispatch "hl.dsp.workspace.toggle_special('${workspace}')"
+          break
+        done
+        exit 0
+      fi
+      # Drifted (moved by hand) - pull it home before revealing.
+      if [ "$(jq -r '.workspace.name' <<<"$win")" != "special:${workspace}" ]; then
+        hyprctl dispatch "hl.dsp.window.move({ workspace = 'special:${workspace}', follow = false, window = 'address:$addr' })"
+      fi
+      hyprctl dispatch "hl.dsp.workspace.toggle_special('${workspace}')"
+    '';
+  };
+
+  grokbotToggle = popupToggle {
+    name = "grokbot-toggle";
+    workspace = "grokbot";
+    class = "grok-bot";
+    launch = "${grokBot}/bin/grok-bot --no-sandbox";
+  };
+
+  grokBot = pkgs.callPackage ./grok-bot.nix { };
 in
 
 let
@@ -600,6 +652,8 @@ in
     aiScratchpadShow
     aiScratchpadToggle
     aiScratchpadNext
+    grokBot # xAI's Grok Bot desktop app - SUPER+B, see grokbotToggle
+    grokbotToggle
 
     # Hyprland desktop utilities
     # NOTE: waybar and mako are installed by programs.waybar / services.mako
@@ -1491,6 +1545,10 @@ in
       # real file the CLI owns, not a store symlink), so it is unrelated to the
       # removed desktop packages.
       "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
+
+      # Grok Bot's sign-in comes back through these (grok-bot.nix).
+      "x-scheme-handler/grokbot" = "grok-bot.desktop";
+      "x-scheme-handler/sand" = "grok-bot.desktop";
     };
   };
 

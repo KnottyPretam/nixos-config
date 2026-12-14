@@ -200,7 +200,7 @@ local function exec(cmd) return hl.dsp.exec_cmd(cmd) end
 
 bind(sup("T"), "Terminal", exec(terminal))
 bind(sup("W"), "Browser", exec("google-chrome-stable"))
-bind(sup("B"), "Firefox", exec("firefox"))
+bind(sup("B"), "Grok Bot", exec("grokbot-toggle"))
 bind(sup("bracketleft"), "Previous tab in group", hl.dsp.group.prev())
 bind(sup("bracketright"), "Next tab in group", hl.dsp.group.next())
 bind(sup("X"), "Close window", hl.dsp.window.close())
@@ -334,3 +334,10 @@ hl.window_rule({ match = { class = "^chrome-(chatgpt\\.com|claude\\.ai|grok\\.co
 -- a floating window. All-tiled special workspaces (tabbed groups) do not match. ALT+Tab reaches whatever slips through anyway.
 hl.window_rule({ match = { workspace = "s[true] w[f1-99]" }, float = true, center = true })
 
+-- --- Grok Bot (SUPER+B, grokbot-toggle): a popup on its own special workspace ---
+-- Rules on the class, not an exec rule: Electron hands a second launch (and the
+-- grokbot:// sign-in callback) to the running instance. Every Grok Bot window
+-- floats there; only the main one, titled "Grok Bot", gets the overlay size -
+-- dialogs keep their own.
+hl.window_rule({ match = { class = "^grok-bot$" }, workspace = "special:grokbot", float = true, center = true })
+hl.window_rule({ match = { class = "^grok-bot$", title = "^Grok Bot$" }, size = "monitor_w*0.6 monitor_h*0.75" })
